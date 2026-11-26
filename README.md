@@ -29,11 +29,11 @@ A console-based Library Management System developed using C programming. It help
 ## How to Run
 
 Compile:
-```bash
+
 make
 
 Run:
-```bash
+
 ./out
 ```
 

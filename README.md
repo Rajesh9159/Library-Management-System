@@ -24,17 +24,17 @@ A console-based Library Management System developed using C programming. It help
 - Linked Lists
 - File Handling
 - Dynamic Memory Allocation
+- makefile
 
 ## How to Run
 
 Compile:
 ```bash
-gcc main.c book.c issue.c utils.c -o lms
-```
+make
 
 Run:
 ```bash
-./lms
+./out
 ```
 
  Author

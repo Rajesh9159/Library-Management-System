@@ -292,51 +292,116 @@ void update_book(LIB *head)
     printf("Book updated. Use Save to store the changes.\n");
 }
 
+
+
+
 void remove_book(LIB **head)
 {
-    int choice, id, found = 0;
+    int choice, id, count = 0;
     char key[NAME_SIZE];
-    LIB *current = *head, *previous = NULL;
+    LIB *current = *head, *previous = NULL, *temp;
 
     printf("\nRemove Book\n1. By Book ID\n2. By Book Name\n");
     choice = read_int("Select option: ");
 
     if (choice == 1)
+    {
         id = read_int("Enter Book ID: ");
+    }
     else if (choice == 2)
+    {
         read_line("Enter Book Name: ", key, sizeof(key));
+
+        /* Count matching book names */
+        while (current != NULL)
+        {
+            if (contains_ignore_case(current->book_title, key))
+                count++;
+
+            current = current->next;
+        }
+
+        if (count == 0)
+        {
+            printf("Book not found.\n");
+            return;
+        }
+
+        /* If multiple books have the same name */
+        if (count > 1)
+        {
+            printf("\nMultiple books found:\n");
+            current = *head;
+
+            while (current != NULL)
+            {
+                if (contains_ignore_case(current->book_title, key))
+                {
+                    printf("ID: %d  Title: %s  Author: %s\n",
+                           current->book_id,
+                           current->book_title,
+                           current->book_author);
+                }
+
+                current = current->next;
+            }
+
+            id = read_int("Enter Book ID to remove: ");
+            choice = 1;
+        }
+        else
+        {
+            current = *head;
+
+            while (current != NULL)
+            {
+                if (contains_ignore_case(current->book_title, key))
+                {
+                    id = current->book_id;
+                    break;
+                }
+
+                current = current->next;
+            }
+
+            choice = 1;
+        }
+    }
     else
     {
         printf("Invalid option.\n");
         return;
     }
 
+    /* Find the selected book */
+    current = *head;
+
     while (current != NULL)
     {
-        if ((choice == 1 && current->book_id == id) ||
-            (choice == 2 && contains_ignore_case(current->book_title, key)))
-        {
-            found = 1;
+        if (current->book_id == id)
             break;
-        }
+
         previous = current;
         current = current->next;
     }
 
-    if (!found)
+    if (current == NULL)
     {
         printf("Book not found.\n");
         return;
     }
 
+    /* Remove the selected node */
     if (previous == NULL)
         *head = current->next;
     else
         previous->next = current->next;
 
     free(current);
+
     printf("Book removed. Use Save to store the changes.\n");
 }
+
 
 void free_books(LIB *head)
 {

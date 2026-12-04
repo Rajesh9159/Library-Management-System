@@ -1,8 +1,36 @@
 #include "header.h"
 
+#define ID_FILE "BookID.txt"
+
+/* Highest Book ID ever issued. It never goes down, even after deletions. */
+static int last_used_id = 0;
+
 static void trim_newline(char *text)
 {
     text[strcspn(text, "\r\n")] = '\0';
+}
+
+static void load_last_id(void)
+{
+    FILE *fp = fopen(ID_FILE, "r");
+
+    if (fp != NULL)
+    {
+        if (fscanf(fp, "%d", &last_used_id) != 1)
+            last_used_id = 0;
+        fclose(fp);
+    }
+}
+
+static void save_last_id(void)
+{
+    FILE *fp = fopen(ID_FILE, "w");
+
+    if (fp != NULL)
+    {
+        fprintf(fp, "%d\n", last_used_id);
+        fclose(fp);
+    }
 }
 
 LIB *find_book_by_id(LIB *head, int id)
@@ -18,10 +46,13 @@ LIB *find_book_by_id(LIB *head, int id)
 
 void read_books(LIB **head)
 {
-    FILE *fp = fopen("Book.txt", "r");
+    FILE *fp;
     LIB *new_book, *last = NULL;
     char line[128];
 
+    load_last_id();
+
+    fp = fopen("Book.txt", "r");
     if (fp == NULL)
         return;
 
@@ -38,7 +69,12 @@ void read_books(LIB **head)
             break;
         }
 
-        if (fgets(new_book->book_title, sizeof(new_book->book_title), fp) == NULL ||fgets(new_book->book_author, sizeof(new_book->book_author), fp) == NULL ||fgets(line, sizeof(line), fp) == NULL ||sscanf(line, "%d", &new_book->quantity) != 1 ||fgets(new_book->date, sizeof(new_book->date), fp) == NULL ||fgets(new_book->time, sizeof(new_book->time), fp) == NULL)
+        if (fgets(new_book->book_title, sizeof(new_book->book_title), fp) == NULL ||
+            fgets(new_book->book_author, sizeof(new_book->book_author), fp) == NULL ||
+            fgets(line, sizeof(line), fp) == NULL ||
+            sscanf(line, "%d", &new_book->quantity) != 1 ||
+            fgets(new_book->date, sizeof(new_book->date), fp) == NULL ||
+            fgets(new_book->time, sizeof(new_book->time), fp) == NULL)
         {
             free(new_book);
             break;
@@ -48,6 +84,10 @@ void read_books(LIB **head)
         trim_newline(new_book->book_author);
         trim_newline(new_book->date);
         trim_newline(new_book->time);
+
+        /* Keep the counter at or above the highest ID found in the file. */
+        if (new_book->book_id > last_used_id)
+            last_used_id = new_book->book_id;
 
         new_book->next = NULL;
 
@@ -74,7 +114,9 @@ void save_books(LIB *head)
 
     while (head != NULL)
     {
-        fprintf(fp, "%d\n%s\n%s\n%d\n%s\n%s\n",head->book_id, head->book_title, head->book_author,head->quantity, head->date, head->time);
+        fprintf(fp, "%d\n%s\n%s\n%d\n%s\n%s\n",
+                head->book_id, head->book_title, head->book_author,
+                head->quantity, head->date, head->time);
         head = head->next;
     }
 
@@ -84,17 +126,18 @@ void save_books(LIB *head)
 void add_book(LIB **head)
 {
     LIB *new_book, *temp;
-    int next_id = 1;
+    int next_id;
     char title[TITLE_SIZE], author[AUTHOR_SIZE];
     time_t now;
     struct tm *local;
 
-    /* Generate the next Book ID automatically. */
+    /* Never reuse an ID, even if the last book was deleted. */
     for (temp = *head; temp != NULL; temp = temp->next)
     {
-        if (temp->book_id >= next_id)
-            next_id = temp->book_id + 1;
+        if (temp->book_id > last_used_id)
+            last_used_id = temp->book_id;
     }
+    next_id = last_used_id + 1;
 
     new_book = (LIB *)calloc(1, sizeof(LIB));
     if (new_book == NULL)
@@ -145,6 +188,10 @@ void add_book(LIB **head)
             temp = temp->next;
         temp->next = new_book;
     }
+
+    /* Commit the ID only after the book was really added. */
+    last_used_id = next_id;
+    save_last_id();
 
     printf("Book added successfully. Use Save to store the changes.\n");
 }
@@ -292,14 +339,11 @@ void update_book(LIB *head)
     printf("Book updated. Use Save to store the changes.\n");
 }
 
-
-
-
 void remove_book(LIB **head)
 {
-    int choice, id, count = 0;
+    int choice, id = 0, count = 0;
     char key[NAME_SIZE];
-    LIB *current = *head, *previous = NULL, *temp;
+    LIB *current = *head, *previous = NULL;
 
     printf("\nRemove Book\n1. By Book ID\n2. By Book Name\n");
     choice = read_int("Select option: ");
@@ -347,7 +391,6 @@ void remove_book(LIB **head)
             }
 
             id = read_int("Enter Book ID to remove: ");
-            choice = 1;
         }
         else
         {
@@ -363,8 +406,6 @@ void remove_book(LIB **head)
 
                 current = current->next;
             }
-
-            choice = 1;
         }
     }
     else
@@ -391,7 +432,7 @@ void remove_book(LIB **head)
         return;
     }
 
-    /* Remove the selected node */
+    /* Remove the selected node (last_used_id is NOT lowered, so the ID is never reused) */
     if (previous == NULL)
         *head = current->next;
     else
@@ -402,10 +443,10 @@ void remove_book(LIB **head)
     printf("Book removed. Use Save to store the changes.\n");
 }
 
-
 void free_books(LIB *head)
 {
     LIB *temp;
+
     while (head != NULL)
     {
         temp = head;
